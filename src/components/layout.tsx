@@ -28,7 +28,7 @@ function Banner({ icon: I, children, action }: { icon: LucideIcon; children: Rea
 function Banners() {
   const o = useOffline(); const s = useStore((x) => x.settings); const n = useStore((x) => x.attempts.length); const nav = useNavigate(); const last = Math.max(s.lastBackup, s.backupSnoozed); const days = last ? daysBetween(dayKey(last), dayKey()) : 999;
   return <>{o.update && <Banner icon={Download} action={<Button size="sm" variant="primary" onClick={applyUpdate}>Update now</Button>}>A new version is downloaded. Your progress is stored separately and is not affected.</Banner>}
-    {s.backupReminderDays > 0 && n >= 20 && days >= s.backupReminderDays && <Banner icon={Database} action={<><Button size="sm" onClick={() => void setSetting('backupSnoozed', Date.now())}>Later</Button><Button size="sm" variant="primary" onClick={() => nav('/settings?tab=data')}>Back up</Button></>}>{s.lastBackup ? `Last backup was ${daysBetween(dayKey(s.lastBackup), dayKey())} days ago.` : 'You have not backed up yet.'} Progress lives only in this browser.</Banner>}</>;
+    {useLocation().pathname === '/' && s.backupReminderDays > 0 && n >= 20 && days >= s.backupReminderDays && <Banner icon={Database} action={<><Button size="sm" onClick={() => void setSetting('backupSnoozed', Date.now())}>Later</Button><Button size="sm" variant="primary" onClick={() => nav('/settings?tab=data')}>Back up</Button></>}>{s.lastBackup ? `Last backup was ${daysBetween(dayKey(s.lastBackup), dayKey())} days ago.` : 'You have not backed up yet.'} Progress lives only in this browser.</Banner>}</>;
 }
 
 export function Shell() {

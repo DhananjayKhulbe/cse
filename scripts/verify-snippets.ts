@@ -3,6 +3,7 @@
  *   @run            compile and run the question's first code fence; stdout must equal the correct choice
  *   @run: stmts     the same, with `int main(){ stmts }` appended to the fence
  *                   (```asm fences are assembled as function `f`, or under their own labels, and called from stmts)
+ *   @run: s => x    compares the output with x instead of the marked answer; without a fence, s alone is run
  *   @calc: expr     evaluate a JS expression; it must equal the first number in the correct choice
  *   @calc: e => v   evaluate e and compare it with v (for answers that are not a plain number)
  *   ```cpp fences   every C++ fence in a lesson must compile, alone or inside main(). Mark deliberate
@@ -17,7 +18,7 @@ import vm from 'node:vm';
 import { loadContent } from './lib/load.ts';
 
 const filter = process.argv[2] ?? ''; const c = loadContent(); const dir = join(tmpdir(), `stack-verify-${process.pid}`); mkdirSync(dir, { recursive: true });
-const C_HEAD = '#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdint.h>\n#include <limits.h>\n#include <stdbool.h>\n#include <unistd.h>\n#include <math.h>\n';
+const C_HEAD = '#include <stdio.h>\n#include <stddef.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdint.h>\n#include <limits.h>\n#include <stdbool.h>\n#include <unistd.h>\n#include <math.h>\n';
 const CPP_HEAD = '#include "pre.h"\nusing namespace std;\n';
 writeFileSync(join(dir, 'pre.h'), '#include <bits/stdc++.h>\n#include <unistd.h>\n');
 const run = (cmd: string, args: string[], timeout = 60_000) => new Promise<{ ok: boolean; out: string; err: string }>((res) => execFile(cmd, args, { cwd: dir, timeout, maxBuffer: 1 << 24 }, (e, out, err) => res({ ok: !e, out, err: err || String(e ?? '') })));
@@ -45,9 +46,10 @@ for (const l of c.lessons) {
       n.calc++; const [expr, want] = v.arg.split('=>').map((s) => s.trim());
       try { const got = Number(vm.runInNewContext(expr, { Math, BigInt, log2: Math.log2, ceil: Math.ceil, floor: Math.floor, min: Math.min, max: Math.max })); const w = num(want ?? right); if (w === null || Math.abs(got - w) > Math.max(1e-9, Math.abs(w) * 0.01)) bad.push(`${q.id}: @calc ${expr} = ${got}, but the answer says "${want ?? right}"`); } catch (e) { bad.push(`${q.id}: @calc failed: ${(e as Error).message}`); }
     } else jobs.push(async () => {
-      n.run++; const f = fence(q.stem); if (!f) { bad.push(`${q.id}: @run without a code fence`); return; }
-      const src = /\bint main\b/.test(f[3]) ? f[3] : v.arg ? `${f[3]}\nint main(){ ${v.arg} }` : `int main(){\n${f[3]}\n}`; const r = f[1] === 'asm' ? await buildAsm(f[3], v.arg) : await build(f[1], src, true);
-      if (!r.ok) bad.push(`${q.id}: @run failed: ${firstErr(r.err)}`); else if (tokens(r.out) !== tokens(right) && !(num(r.out) !== null && num(r.out) === num(right) && f[1] === 'asm')) bad.push(`${q.id}: prints "${tokens(r.out)}", but the answer is "${tokens(right)}"`);
+      n.run++; const cut = v.arg.lastIndexOf(' => '); const arg = cut < 0 ? v.arg : v.arg.slice(0, cut).trim(); const want = cut < 0 ? right : v.arg.slice(cut + 4).trim();
+      const f = fence(q.stem) ?? (arg ? ['', q.book === 'sys' ? 'c' : 'cpp', '', ''] : null); if (!f) { bad.push(`${q.id}: @run without a code fence`); return; }
+      const src = /\bint main\b/.test(f[3]) ? f[3] : arg ? `${f[3]}\nint main(){ ${arg} }` : `int main(){\n${f[3]}\n}`; const r = f[1] === 'asm' ? await buildAsm(f[3], arg) : await build(f[1], src, true);
+      if (!r.ok) bad.push(`${q.id}: @run failed: ${firstErr(r.err)}`); else if (tokens(r.out) !== tokens(want) && !(num(r.out) !== null && num(r.out) === num(want) && f[1] === 'asm')) bad.push(`${q.id}: prints "${tokens(r.out)}", but the answer is "${tokens(want)}"`);
     });
   }
   let k = 0;
