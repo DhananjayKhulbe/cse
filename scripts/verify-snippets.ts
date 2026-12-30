@@ -65,9 +65,16 @@ for (const l of c.lessons) {
   }
   let k = 0; const alone: string[] = []; let release = () => {}; const allDone = new Promise<void>((r) => { release = r; }); let left = 0;
   const done = () => { if (--left === 0) release(); };
-  for (const m of l.content.body.matchAll(/```cpp([^\n]*)\n([\s\S]*?)\n```/g)) {
-    const which = k++; if (/frag|bad/.test(m[1])) continue; left++;
-    jobs.push(async () => { n.compile++; const a = await build('cpp', m[2], false); if (a.ok) { alone[which] = m[2]; done(); return; } const before = [...l.content.body.slice(0, m.index).matchAll(/```cpp([^\n]*)\n([\s\S]*?)\n```/g)].filter((x) => !/frag|bad/.test(x[1]) && !/int main/.test(x[2])).map((x) => x[2]).join('\n'); const c2 = before ? await build('cpp', `${before}\n${m[2]}`, false) : a; if (c2.ok) { alone[which] = m[2]; done(); return; } const b = await build('cpp', `int main(){\n${m[2]}\n}`, false); const d = !b.ok && before ? await build('cpp', `${before}\nint main(){\n${m[2]}\n}`, false) : b; if (!d.ok) bad.push(`${l.id}: C++ fence ${which + 1} does not compile: ${firstErr(/int main/.test(m[2]) || /^\s*(template|struct|class|\w[\w:<>,&* ]*\()/.test(m[2]) ? a.err : b.err)}`); done(); });
+  const FENCE = /```(cpp|c)\b([^\n]*)\n([\s\S]*?)\n```/g; const all = [...l.content.body.matchAll(FENCE)].filter((x) => !/frag|bad/.test(x[2]));
+  for (const m of all) {
+    const which = k++; const [, lang, , src] = m; left++;
+    jobs.push(async () => {
+      n.compile++; const keep = () => { if (lang === 'cpp') alone[which] = src; done(); }; const before = all.filter((x) => x.index < m.index && x[1] === lang && !/int main/.test(x[3])).map((x) => x[3]).join('\n');
+      const a = await build(lang, src, false); if (a.ok) return keep();
+      if (before && (await build(lang, `${before}\n${src}`, false)).ok) return keep();
+      const b = await build(lang, `int main(){\n${src}\n}`, false); const ok = b.ok || (before !== '' && (await build(lang, `${before}\nint main(){\n${src}\n}`, false)).ok);
+      if (!ok) bad.push(`${l.id}: ${lang === 'c' ? 'C' : 'C++'} fence ${which + 1} does not compile: ${firstErr(/int main/.test(src) || /^\s*(template|struct|class|typedef|\w[\w:<>,&* ]*\()/.test(src) ? a.err : b.err)}`); done();
+    });
   }
   if (l.tests) { n.tests++; if (!left) release(); tests.push(async () => { await allDone; const r = await build('cpp', `${alone.filter((x) => x && !/int main/.test(x)).join('\n')}\n${l.tests}`, true, ['-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-D_GLIBCXX_ASSERTIONS']); if (!r.ok) bad.push(`${l.id}: # Tests failed: ${firstErr(r.err) || r.err.slice(0, 200)}`); }); }
 }
