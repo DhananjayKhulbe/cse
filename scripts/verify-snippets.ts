@@ -55,8 +55,8 @@ for (const l of c.lessons) {
       if (want !== undefined) suspicious(q, right, want);
       try { const got = Number(vm.runInNewContext(expr, { Math, BigInt, log2: Math.log2, ceil: Math.ceil, floor: Math.floor, min: Math.min, max: Math.max })); const w = num(want ?? right); if (w === null || Math.abs(got - w) > Math.max(1e-9, Math.abs(w) * 0.01)) bad.push(`${q.id}: @calc ${expr} = ${got}, but the answer says "${want ?? right}"`); } catch (e) { bad.push(`${q.id}: @calc failed: ${(e as Error).message}`); }
     } else jobs.push(async () => {
-      n.run++; const cut = v.arg.lastIndexOf(' => '); const arg = cut < 0 ? v.arg : v.arg.slice(0, cut).trim(); const want = cut < 0 ? right : v.arg.slice(cut + 4).trim(); if (cut >= 0) suspicious(q, right, want);
-      const f = fence(q.stem) ?? (arg ? ['', q.book === 'sys' ? 'c' : 'cpp', '', ''] : null); if (!f) { bad.push(`${q.id}: @run without a code fence`); return; }
+      n.run++; const cut = v.arg.lastIndexOf(' => '); const given = cut < 0 ? v.arg : v.arg.slice(0, cut).trim(); const alone = given.startsWith('alone '); const arg = alone ? given.slice(6) : given; /* `alone`: ignore the stem's code */ const want = cut < 0 ? right : v.arg.slice(cut + 4).trim(); if (cut >= 0) suspicious(q, right, want);
+      const f = (alone ? null : fence(q.stem)) ?? (arg ? ['', q.book === 'sys' ? 'c' : 'cpp', '', ''] : null); if (!f) { bad.push(`${q.id}: @run without a code fence`); return; }
       const src = /\bint main\b/.test(f[3]) ? f[3] : arg ? `${f[3]}\nint main(){ ${arg} }` : `int main(){\n${f[3]}\n}`; const r = f[1] === 'asm' ? await buildAsm(f[3], arg) : await build(f[1], src, true);
       if (!r.ok) bad.push(`${q.id}: @run failed: ${firstErr(r.err)}`); else if (tokens(r.out) !== tokens(want) && !(num(r.out) !== null && num(r.out) === num(want) && f[1] === 'asm')) bad.push(`${q.id}: prints "${tokens(r.out)}", but the answer is "${tokens(want)}"`);
     });
