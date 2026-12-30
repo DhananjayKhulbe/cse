@@ -44,6 +44,8 @@
 * { -webkit-tap-highlight-color: transparent; }
 html { background: var(--color-bg); -webkit-text-size-adjust: 100%; }
 body { font-family: var(--font-sans); color: var(--color-ink); background: var(--color-bg); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; font-feature-settings: 'cv11', 'ss03'; overscroll-behavior-y: none; }
+/* Show the characters that were typed: no ligatures for <=, ->, != and the like. */
+code, pre, kbd, .font-mono, svg text { font-variant-ligatures: none; }
 button, a, [role='button'] { touch-action: manipulation; }
 button { cursor: pointer; } button:disabled { cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 6px; }
@@ -74,6 +76,8 @@ input, select, textarea { font-size: 14px; }
 .prose pre code { background: none; border: 0; padding: 0; font-size: 0.82em; color: #d6d6dc; overflow-wrap: normal; }
 .prose blockquote { border-left: 2px solid var(--color-line2); padding-left: 1em; color: var(--color-ink2); }
 .prose .tbl { overflow-x: auto; border: 1px solid var(--color-line); border-radius: 10px; }
+/* Short code in a cell stays whole and the table scrolls; only very long code may wrap at spaces. */
+.prose td code, .prose th code { overflow-wrap: normal; } .prose td:first-child code { white-space: nowrap; }
 .prose table { border-collapse: collapse; width: 100%; font-size: 0.88em; } .prose th { text-align: left; font-weight: 560; color: var(--color-ink2); background: var(--color-card); } .prose th, .prose td { padding: 0.45em 0.8em; border-bottom: 1px solid var(--color-line); vertical-align: top; } .prose tr:last-child td { border-bottom: 0; }
 .prose .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.35em 0; margin: 0; } .katex { font-size: 1.06em !important; }
 .inline-prose p { display: inline; } .inline-prose { overflow-wrap: anywhere; }

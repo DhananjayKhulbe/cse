@@ -38,3 +38,16 @@ export const powmod = (a: number, e: number, m: number): number => { let r = 1n;
 /** Growth trace of a doubling vector. */
 export function vectorGrowth(pushes: number, factor = 2): { size: number; cap: number; copies: number; realloc: boolean }[] { let cap = 0; let copies = 0; const out = []; for (let s = 1; s <= pushes; s++) { let realloc = false; if (s > cap) { copies += s - 1; cap = cap ? Math.max(cap + 1, Math.floor(cap * factor)) : 1; realloc = true; } out.push({ size: s, cap, copies, realloc }); } return out; }
 export const fenwickLow = (i: number): number => i & -i;
+
+/** Fewest coins for each sum 0..S (Infinity = impossible) and the last coin chosen (first coin in the list on ties). */
+export function coinTable(coins: number[], S: number): { best: number[]; last: number[] } {
+  const best = Array<number>(S + 1).fill(Infinity); const last = Array<number>(S + 1).fill(0); best[0] = 0;
+  for (let s = 1; s <= S; s++) for (const c of coins) if (c <= s && best[s - c] + 1 < best[s]) { best[s] = best[s - c] + 1; last[s] = c; }
+  return { best, last };
+}
+/** Floyd's cycle detection on nodes 0..n-1 where node n-1 points back to `start`. Steps of both pointers in both phases. */
+export function floyd(n: number, start: number): { slow: number; fast: number; phase: 1 | 2 }[] {
+  const next = (i: number) => (i + 1 < n ? i + 1 : start); const out: { slow: number; fast: number; phase: 1 | 2 }[] = [{ slow: 0, fast: 0, phase: 1 }];
+  let s = 0; let f = 0; do { s = next(s); f = next(next(f)); out.push({ slow: s, fast: f, phase: 1 }); } while (s !== f);
+  s = 0; out.push({ slow: s, fast: f, phase: 2 }); while (s !== f) { s = next(s); f = next(f); out.push({ slow: s, fast: f, phase: 2 }); } return out;
+}

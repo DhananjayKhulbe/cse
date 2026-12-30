@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadContent } from '../scripts/lib/load';
 import { parseLesson } from '../scripts/lib/parse';
@@ -13,7 +14,8 @@ describe('content', () => {
     for (const q of qs) { expect(q.id).toMatch(/^(sys|dsa|cpp)-\d+\.\d+[a-z]?-q\d+$/); expect(q.choices.length).toBeGreaterThanOrEqual(4); expect(q.choices.length).toBeLessThanOrEqual(5); expect(q.answer).toBeLessThan(q.choices.length); }
   });
   it('gives every section of each opening chapter at least ten questions', () => { for (const c of ['sys-1', 'dsa-1', 'cpp-1']) for (const l of r.lessons.filter((x) => x.chapter === c && !/^(Summary|History)/i.test(x.title))) expect(l.questions.length, l.id).toBeGreaterThanOrEqual(l.id.startsWith('sys-') ? 9 : 10); });
-  it('links simulations to lessons under valid ids', () => { for (const s of SIMS) expect(s.lesson).toMatch(/^(sys|dsa|cpp)-\d+\.\d+[a-z]?$/); });
+  it('links every simulation to an existing lesson', () => { const ids = new Set(r.lessons.map((l) => l.id)); for (const s of SIMS) expect(ids.has(s.lesson!), `${s.slug}: ${s.lesson}`).toBe(true); });
+  it('gives every reference sheet a title and a summary, and links only to existing lessons', () => { const dir = 'content/reference'; const ids = new Set(r.lessons.map((l) => l.id)); const files = readdirSync(dir).filter((f) => f.endsWith('.md')); expect(files.length).toBeGreaterThan(5); for (const f of files) { const t = readFileSync(`${dir}/${f}`, 'utf8'); expect(t, f).toMatch(/^# .+\n> .+\n/); for (const m of t.matchAll(/#\/lesson\/([\w.-]+)/g)) expect(ids.has(m[1]), `${f}: ${m[1]}`).toBe(true); } });
 });
 describe('validator', () => {
   it.each([

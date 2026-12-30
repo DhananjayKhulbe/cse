@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react';
-import { HashRouter, Link, Route, Routes } from 'react-router';
+import { HashRouter, Link, Route, Routes, useLocation } from 'react-router';
 import { TriangleAlert } from 'lucide-react';
 import { Shell } from '@/components/layout';
 import { Empty, Spinner, btn } from '@/components/ui';
@@ -14,10 +14,13 @@ const Analytics = lazy(() => import('@/pages/analytics')); const Concept = L(det
 const Lab = lazy(lab); const Sim = L(lab, 'SimPage'); const Reference = lazy(ref); const Sheet = L(ref, 'SheetPage'); const Settings = lazy(() => import('@/pages/settings')); const More = lazy(() => import('@/pages/more'));
 
 /** A crash in one page must never look like lost data. */
-class Guard extends Component<{ children: ReactNode }, { e?: Error }> {
+class GuardBase extends Component<{ children: ReactNode; at: string }, { e?: Error }> {
   state: { e?: Error } = {}; static getDerivedStateFromError(e: Error) { return { e }; }
+  /** Moving on to another page gives it a fresh chance. */
+  componentDidUpdate(prev: { at: string }) { if (prev.at !== this.props.at && this.state.e) this.setState({ e: undefined }); }
   render() { return this.state.e ? <div className="p-6 max-w-lg mx-auto"><Empty icon={TriangleAlert} title="This page failed to open" action={<><button type="button" className={btn('primary')} onClick={() => location.reload()}>Reload</button><a className={btn()} href="#/" onClick={() => this.setState({ e: undefined })}>Dashboard</a></>}>Your progress is saved and unaffected.<code className="block mt-3 text-[12px] text-ink3 break-words">{this.state.e.message}</code></Empty></div> : this.props.children; }
 }
+const Guard = ({ children }: { children: ReactNode }) => <GuardBase at={useLocation().pathname}>{children}</GuardBase>;
 
 export default function App() {
   const ready = useStore((s) => s.ready); const scale = useStore((s) => s.settings.fontScale); const still = useStore((s) => s.settings.reducedMotion);
