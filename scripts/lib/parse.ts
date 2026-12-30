@@ -13,7 +13,7 @@ import {
 export interface RawConcept { id: string; name: string; def: string; prereqs: string[] }
 export interface ParsedLesson {
   id: string; book: BookId; chapter: string; section: string; title: string; ref: string; minutes: number;
-  concepts: RawConcept[]; related: RelatedLink[]; content: LessonContent; questions: Question[]; verify: VerifySpec[]; file: string;
+  concepts: RawConcept[]; related: RelatedLink[]; content: LessonContent; questions: Question[]; verify: VerifySpec[]; tests: string; file: string;
 }
 export interface VerifySpec { qid: string; kind: 'run' | 'calc'; arg: string }
 
@@ -179,7 +179,7 @@ export function parseLesson(text: string, book: BookId, chapterNo: number, file:
   const words = body.replace(/```[\s\S]*?```/g, ' ').replace(/^::fig .*$/gm, ' ').split(/\s+/).length;
   const formulas: Formula[] = bullets(parts['formulas']).map((b) => { const [name, fb, note] = b.split(/\s+::\s+/); return { name, body: fb ?? '', ...(note ? { note } : {}) }; });
   const flashcards: Flashcard[] = bullets(parts['flashcards']).map((b) => { const [front, back] = b.split(/\s+::\s+/); if (!back) err(`flashcard without back: ${front}`); return { id: `${id}-f${hash(front, 6)}`, front, back: back ?? '', lesson: id }; });
-  const known = new Set(['objectives', 'lesson', 'takeaways', 'formulas', 'flashcards', 'questions']);
+  const known = new Set(['objectives', 'lesson', 'takeaways', 'formulas', 'flashcards', 'questions', 'tests']);
   for (const k of Object.keys(parts)) if (!known.has(k)) err(`unknown part "# ${k}"`);
   const { questions, verify } = parseQuestions(parts['questions'] ?? '', { book, chapter, section, lesson: id }, err);
   return {
@@ -187,7 +187,7 @@ export function parseLesson(text: string, book: BookId, chapterNo: number, file:
     minutes: meta.minutes ? Number(meta.minutes) : Math.max(3, Math.round(words / 170 + (body.match(/```/g)?.length ?? 0) / 2 * 0.6 + (body.match(/^::fig /gm)?.length ?? 0) * 0.8)),
     concepts, related,
     content: { id, objectives: bullets(parts['objectives']), body, takeaways: bullets(parts['takeaways']), formulas, flashcards },
-    questions, verify,
+    questions, verify, tests: /```cpp[^\n]*\n([\s\S]*?)\n```/.exec(parts['tests'] ?? '')?.[1] ?? '',
   };
 }
 

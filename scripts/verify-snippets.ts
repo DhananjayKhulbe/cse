@@ -8,6 +8,8 @@
  *   @calc: e => v   evaluate e and compare it with v (for answers that are not a plain number)
  *   ```cpp fences   every C++ fence in a lesson must compile, alone or inside main(). Mark deliberate
  *                   fragments or errors with ```cpp frag / ```cpp bad.
+ *   # Tests         a ```cpp fence with a main(): compiled with every C++ fence of the lesson that stands alone,
+ *                   under AddressSanitizer and UBSan; it must exit 0. Used to run lesson algorithms against brute force.
  * Usage: npm run verify:snippets [filter]
  */
 import { execFile } from 'node:child_process';
@@ -27,7 +29,7 @@ await run('g++', ['-std=c++20', '-O1', '-x', 'c++-header', 'pre.h', '-o', 'pre.h
 const fence = (s: string) => /```(\w+)([^\n]*)\n([\s\S]*?)\n```/.exec(s);
 const tokens = (s: string) => s.replace(/[`"'“”]/g, '').replace(/\\n/g, ' ').replace(/\band\b|\bthen\b|,/g, ' ').trim().split(/\s+/).join(' ');
 const num = (s: string): number | null => { const t = s.replace(/[$`]/g, '').replace(/(\d)[,  ](?=\d{3}\b)/g, '$1').replace(/\\times\s*10\^\{?(-?\d+)\}?/g, 'e$1').replace(/−/g, '-').replace(/\s+e/g, 'e'); const m = /-?0x[\da-f_]+|-?0b[01]+|-?\d+(\.\d+)?(e-?\d+)?/i.exec(t); return m ? (m[0].startsWith('-') ? -Number(m[0].slice(1)) : Number(m[0].replace(/_/g, ''))) : null; };
-const bad: string[] = []; const jobs: (() => Promise<void>)[] = []; let n = { run: 0, calc: 0, compile: 0 }; let id = 0;
+const bad: string[] = []; const jobs: (() => Promise<void>)[] = []; const tests: (() => Promise<void>)[] = []; let n = { run: 0, calc: 0, compile: 0, tests: 0 }; let id = 0;
 const isC = (l: string) => l === 'c';
 /** Assemble x86-64 AT&T code (labelled, or anonymous as `f`) and call it from C. */
 async function buildAsm(src: string, main: string) {
@@ -52,11 +54,17 @@ for (const l of c.lessons) {
       if (!r.ok) bad.push(`${q.id}: @run failed: ${firstErr(r.err)}`); else if (tokens(r.out) !== tokens(want) && !(num(r.out) !== null && num(r.out) === num(want) && f[1] === 'asm')) bad.push(`${q.id}: prints "${tokens(r.out)}", but the answer is "${tokens(want)}"`);
     });
   }
-  let k = 0;
-  for (const m of l.content.body.matchAll(/```cpp([^\n]*)\n([\s\S]*?)\n```/g)) { const which = ++k; if (/frag|bad/.test(m[1])) continue; jobs.push(async () => { n.compile++; const a = await build('cpp', m[2], false); if (a.ok) return; const b = await build('cpp', `int main(){\n${m[2]}\n}`, false); if (!b.ok) bad.push(`${l.id}: C++ fence ${which} does not compile: ${firstErr(/int main/.test(m[2]) || /^\s*(template|struct|class|\w[\w:<>,&* ]*\()/.test(m[2]) ? a.err : b.err)}`); }); }
+  let k = 0; const alone: string[] = []; let release = () => {}; const allDone = new Promise<void>((r) => { release = r; }); let left = 0;
+  const done = () => { if (--left === 0) release(); };
+  for (const m of l.content.body.matchAll(/```cpp([^\n]*)\n([\s\S]*?)\n```/g)) {
+    const which = k++; if (/frag|bad/.test(m[1])) continue; left++;
+    jobs.push(async () => { n.compile++; const a = await build('cpp', m[2], false); if (a.ok) { alone[which] = m[2]; done(); return; } const before = [...l.content.body.slice(0, m.index).matchAll(/```cpp([^\n]*)\n([\s\S]*?)\n```/g)].filter((x) => !/frag|bad/.test(x[1]) && !/int main/.test(x[2])).map((x) => x[2]).join('\n'); const c2 = before ? await build('cpp', `${before}\n${m[2]}`, false) : a; if (c2.ok) { alone[which] = m[2]; done(); return; } const b = await build('cpp', `int main(){\n${m[2]}\n}`, false); const d = !b.ok && before ? await build('cpp', `${before}\nint main(){\n${m[2]}\n}`, false) : b; if (!d.ok) bad.push(`${l.id}: C++ fence ${which + 1} does not compile: ${firstErr(/int main/.test(m[2]) || /^\s*(template|struct|class|\w[\w:<>,&* ]*\()/.test(m[2]) ? a.err : b.err)}`); done(); });
+  }
+  if (l.tests) { n.tests++; if (!left) release(); tests.push(async () => { await allDone; const r = await build('cpp', `${alone.filter((x) => x && !/int main/.test(x)).join('\n')}\n${l.tests}`, true, ['-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-D_GLIBCXX_ASSERTIONS']); if (!r.ok) bad.push(`${l.id}: # Tests failed: ${firstErr(r.err) || r.err.slice(0, 200)}`); }); }
 }
-await Promise.all(Array.from({ length: availableParallelism() }, async () => { for (let j = jobs.pop(); j; j = jobs.pop()) await j(); }));
+const drain = (q: (() => Promise<void>)[]) => Promise.all(Array.from({ length: availableParallelism() }, async () => { for (let j = q.pop(); j; j = q.pop()) await j(); }));
+await drain(jobs); await drain(tests);
 rmSync(dir, { recursive: true, force: true });
 for (const b of bad.sort()) console.error(`FAIL  ${b}`);
-console.log(`verified: ${n.run} programs run, ${n.calc} calculations, ${n.compile} lesson snippets compiled; ${bad.length} failure(s)`);
+console.log(`verified: ${n.run} programs run, ${n.calc} calculations, ${n.compile} lesson snippets compiled, ${n.tests} lesson test programs; ${bad.length} failure(s)`);
 process.exit(bad.length ? 1 : 0);
