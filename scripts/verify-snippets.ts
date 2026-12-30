@@ -24,7 +24,9 @@ const C_HEAD = '#include <stdio.h>\n#include <stddef.h>\n#include <stdlib.h>\n#i
 const CPP_HEAD = '#include "pre.h"\nusing namespace std;\n';
 writeFileSync(join(dir, 'pre.h'), '#include <bits/stdc++.h>\n#include <unistd.h>\n');
 const run = (cmd: string, args: string[], timeout = 60_000) => new Promise<{ ok: boolean; out: string; err: string }>((res) => execFile(cmd, args, { cwd: dir, timeout, maxBuffer: 1 << 24 }, (e, out, err) => res({ ok: !e, out, err: err || String(e ?? '') })));
-await run('g++', ['-std=c++20', '-O1', '-x', 'c++-header', 'pre.h', '-o', 'pre.h.gch']);
+const SANITIZE = ['-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-D_GLIBCXX_ASSERTIONS'];
+// GCC uses a precompiled header only for exactly the same options, so there is one for each combination in use.
+mkdirSync(join(dir, 'pre.h.gch')); await Promise.all([[], SANITIZE].map((f, i) => run('g++', ['-std=c++20', ...f, '-O1', '-pthread', '-x', 'c++-header', 'pre.h', '-o', `pre.h.gch/${i}`])));
 
 const fence = (s: string) => /```(\w+)([^\n]*)\n([\s\S]*?)\n```/.exec(s);
 const tokens = (s: string) => s.replace(/[`"'“”]/g, '').replace(/\\n/g, ' ').replace(/\band\b|\bthen\b|,/g, ' ').trim().split(/\s+/).join(' ');
@@ -45,7 +47,7 @@ async function buildAsm(src: string, main: string) {
   writeFileSync(join(dir, `${base}a.s`), `.text\n${names.map((n) => `.globl ${n}\n`).join('')}${labels.length ? '' : 'f:\n'}${src}\n.section .note.GNU-stack,"",@progbits\n`); writeFileSync(join(dir, `${base}m.c`), `${C_HEAD}${names.map((n) => `long ${n}();`).join('')}\nint main(){ ${main} }\n`);
   const r = await run('gcc', ['-w', '-no-pie', `${base}a.s`, `${base}m.c`, '-o', base]); return r.ok ? run(join(dir, base), [], 10_000) : r;
 }
-async function build(lang: string, src: string, runIt: boolean, flags: string[] = []) { const base = `t${id++}`; const f = `${base}.${isC(lang) ? 'c' : 'cpp'}`; writeFileSync(join(dir, f), (isC(lang) ? C_HEAD : CPP_HEAD) + src); const std = isC(lang) ? ['gcc', '-std=gnu17'] : ['g++', CPP23.test(src) ? '-std=c++23' : '-std=c++20']; const r = await run(std[0], [std[1], '-w', ...flags, ...(runIt ? ['-O1', f, '-o', base, '-lm', '-pthread'] : ['-O1', '-fsyntax-only', f])]); if (!r.ok || !runIt) return r; return run(join(dir, base), [], 10_000); }
+async function build(lang: string, src: string, runIt: boolean, flags: string[] = []) { const base = `t${id++}`; const f = `${base}.${isC(lang) ? 'c' : 'cpp'}`; writeFileSync(join(dir, f), (isC(lang) ? C_HEAD : CPP_HEAD) + src); const std = isC(lang) ? ['gcc', '-std=gnu17'] : ['g++', CPP23.test(src) ? '-std=c++23' : '-std=c++20']; const r = await run(std[0], [std[1], '-w', ...flags, '-O1', '-pthread', ...(runIt ? [f, '-o', base, '-lm'] : ['-fsyntax-only', f])]); if (!r.ok || !runIt) return r; return run(join(dir, base), [], 10_000); }
 const firstErr = (e: string) => e.split('\n').find((l) => /error/.test(l))?.slice(0, 170) ?? e.slice(0, 170);
 
 for (const l of c.lessons) {
@@ -76,7 +78,7 @@ for (const l of c.lessons) {
       if (!ok) bad.push(`${l.id}: ${lang === 'c' ? 'C' : 'C++'} fence ${which + 1} does not compile: ${firstErr(/int main/.test(src) || /^\s*(template|struct|class|typedef|\w[\w:<>,&* ]*\()/.test(src) ? a.err : b.err)}`); done();
     });
   }
-  if (l.tests) { n.tests++; if (!left) release(); tests.push(async () => { await allDone; const r = await build('cpp', `${alone.filter((x) => x && !/int main/.test(x)).join('\n')}\n${l.tests}`, true, ['-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-D_GLIBCXX_ASSERTIONS']); if (!r.ok) bad.push(`${l.id}: # Tests failed: ${firstErr(r.err) || r.err.slice(0, 200)}`); }); }
+  if (l.tests) { n.tests++; if (!left) release(); tests.push(async () => { await allDone; const r = await build('cpp', `${alone.filter((x) => x && !/int main/.test(x)).join('\n')}\n${l.tests}`, true, SANITIZE); if (!r.ok) bad.push(`${l.id}: # Tests failed: ${firstErr(r.err) || r.err.slice(0, 200)}`); }); }
 }
 const drain = (q: (() => Promise<void>)[]) => Promise.all(Array.from({ length: availableParallelism() }, async () => { for (let j = q.pop(); j; j = q.pop()) await j(); }));
 await drain(jobs); await drain(tests);

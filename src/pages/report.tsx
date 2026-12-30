@@ -10,10 +10,10 @@ import { cx, fmtDuration, fmtPct, fmtWhen, groupBy } from '@/lib/util';
 import { useAsync } from '@/lib/hooks';
 import { createSession, masteryOf, rollups, useStore } from '@/store';
 import { plain } from '@/lib/markdown';
+import { scoreOf } from '@/engine/analytics';
 import { startLesson, startWeakness } from '@/engine/start';
 import type { Session } from '@/db/schema';
 
-export const scoreOf = (s: Session) => { const total = s.exam ? s.items.length : s.items.filter((i) => i.submitted).length; return { right: s.items.filter((i) => i.correct).length, total }; };
 export default function ReportPage() {
   const { id = '' } = useParams(); const nav = useNavigate(); const s = useStore((x) => x.sessions.get(id)); const all = useStore((x) => x.sessions); const mastery = useStore(masteryOf); const roll = useStore(rollups); const [filter, setFilter] = useState<'all' | 'wrong'>('all'); const { data: qs } = useAsync(() => (s ? loadQuestions(s.items) : Promise.resolve([])), [id]);
   const prev = useMemo(() => [...all.values()].filter((x) => s && x.id !== id && x.status === 'done' && x.mode === s.mode && (!s.scope || x.scope === s.scope) && (x.finished ?? 0) < (s.finished ?? 0) && scoreOf(x).total > 0).sort((a, b) => b.finished! - a.finished!).slice(0, 5), [all, id]);

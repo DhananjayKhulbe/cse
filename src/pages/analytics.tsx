@@ -7,12 +7,11 @@ import { BOOK_HEX, Bar, Button, Card, DifficultyBadge, Empty, H2, LEVEL_HEX, Lev
 import { AreaPlot, ChartCard, ColumnPlot, Heatmap, LinePlot, RankBars, SERIES } from '@/components/charts';
 import { addDays, cx, dayKey, fmtDay, fmtDuration, fmtPct, fmtWhen, sum, weekStart } from '@/lib/util';
 import { masteryOf, rollups, statusOf, useStore } from '@/store';
-import { activeDays, breakdown, byBook, goalProgress, inRange, pace, presetRange, streaks, summarize, timeSeries, type RangePreset } from '@/engine/analytics';
+import { activeDays, breakdown, byBook, goalProgress, inRange, pace, presetRange, streaks, summarize, timeSeries, scoreOf, type RangePreset } from '@/engine/analytics';
 import { LEVEL_NAMES, LEVELS, unitKey } from '@/engine/mastery';
 import { dueCards, dueConcepts } from '@/engine/select';
 import { startExam } from '@/engine/start';
 import { QTitle } from './collections';
-import { scoreOf } from './report';
 
 type Tab = 'overview' | 'concepts' | 'history' | 'sessions';
 export default function AnalyticsPage() {

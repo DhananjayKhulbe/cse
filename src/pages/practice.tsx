@@ -5,11 +5,10 @@ import { bookById, books, chapterHasContent, chapterById } from '@/content';
 import { Badge, Button, Card, H2, Modal, PageHead, Select, btn } from '@/components/ui';
 import { dayKey, cx, fmtWhen } from '@/lib/util';
 import { masteryOf, useStore } from '@/store';
-import { mistakeJournal } from '@/engine/analytics';
+import { mistakeJournal, scoreOf } from '@/engine/analytics';
 import { dueConcepts, weakConcepts } from '@/engine/select';
 import { startBookmarked, startDaily, startExam, startMistakes, startMixed, startQuick, startReview, startWeakness } from '@/engine/start';
 import { PlanCard, resumeTarget } from './dashboard';
-import { scoreOf } from './report';
 
 export default function PracticePage() {
   const s = useStore(); const nav = useNavigate(); const [err, setErr] = useState(''); const [exam, setExam] = useState(false); const daily = [...s.sessions.values()].find((x) => x.daily === dayKey()); const open = [...s.sessions.values()].filter((x) => x.status === 'active').sort((a, b) => b.updated - a.updated);

@@ -8,7 +8,7 @@ import { rollups, masteryOf, useStore } from '@/store';
 import { nextLessonOf } from '@/engine/recommend';
 import { startExam, startWeakness } from '@/engine/start';
 import { cx, fmtDuration, fmtPct, sum } from '@/lib/util';
-import { scoreOf } from './report';
+import { scoreOf } from '@/engine/analytics';
 
 /** Reading time plus expected solving time, in minutes. */
 export const estMinutes = (lessonIds: string[]): number => Math.round(sum(lessonIds.map((l) => lessonById.get(l)!.minutes)) + sum(lessonIds.flatMap((l) => (metasByLesson.get(l) ?? []).map((q) => q.time))) / 60);

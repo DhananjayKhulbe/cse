@@ -1,18 +1,19 @@
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ArrowRight, Check, Clock, Flame, Play, RefreshCw, Repeat2, Zap } from 'lucide-react';
 import { bookById, books, chapterById, conceptById, concepts, lessonById, lessons, allMetas, neighbours } from '@/content';
 import type { BookId } from '@/content/types';
 import { Bar, BookDot, BOOK_HEX, Button, Card, Empty, H2, Inline, LevelBadge, Ring, btn } from '@/components/ui';
-import { ColumnPlot } from '@/components/charts';
 import { cx, dayKey, addDays, fmtDuration, fmtPct, fmtWhen, weekStart } from '@/lib/util';
 import { masteryOf, rollups, setSetting, statusOf, useStore, type State } from '@/store';
-import { activeDays, goalProgress, streaks, timeSeries } from '@/engine/analytics';
+import { activeDays, goalProgress, streaks, timeSeries, scoreOf } from '@/engine/analytics';
 import { dueCards, dueConcepts, weakConcepts } from '@/engine/select';
 import { buildPlan, nextLessonOf, type RecInput } from '@/engine/recommend';
 import { startPlanStep, startQuick, startReview, startWeakness } from '@/engine/start';
-import { scoreOf } from './report';
 import type { PlanStep } from '@/db/settings';
+
+/** The chart library is large; the page should not wait for it. */
+const ColumnPlot = lazy(() => import('@/components/charts').then((m) => ({ default: m.ColumnPlot })));
 
 export const recInput = (s: State): RecInput => ({ lessons, concepts: conceptById, metas: allMetas, progress: s.progress, mastery: masteryOf(s), srs: s.srs, status: statusOf(s), lastLesson: s.settings.lastLesson, now: Date.now() });
 
@@ -38,7 +39,7 @@ export default function Dashboard() {
     <div className="grid lg:grid-cols-[1.45fr_1fr] gap-4 items-start"><PlanCard />
       <Card className="p-5"><H2>Due for review</H2>{due + cards === 0 ? <p className="text-[14px] text-ink2">{s.attempts.length ? 'Nothing is due. Concepts you answer are scheduled automatically and return here just before you would forget them.' : 'Concepts you practise are scheduled automatically and appear here when it is time to recall them.'}</p> : <div className="space-y-2.5"><div className="flex gap-6"><div><div className="text-[26px] font-semibold leading-8">{due}</div><div className="text-[13px] text-ink2">concepts</div></div><div><div className="text-[26px] font-semibold leading-8">{cards}</div><div className="text-[13px] text-ink2">flashcards</div></div></div><div className="flex gap-2 pt-1">{due > 0 && <Button variant="primary" className="flex-1" onClick={() => open(startReview())}><Repeat2 size={16} />Review</Button>}{cards > 0 && <Link to="/cards" className={btn(due ? 'secondary' : 'primary', 'md', 'flex-1')}>Flashcards</Link>}</div></div>}</Card></div>
     <section><H2 right={<Link to="/library" className="text-[13px] text-ink2 hover:text-ink">Library</Link>}>Textbooks</H2><div className="grid md:grid-cols-3 gap-4">{books.map((b) => <BookCard key={b.id} id={b.id} />)}</div></section>
-    <div className="grid lg:grid-cols-[1.45fr_1fr] gap-4 items-start"><Card className="p-5"><H2 right={<Link to="/analytics" className="text-[13px] text-ink2 hover:text-ink">Analytics</Link>}>Last 14 days</H2>{series.some((p) => p.n) ? <ColumnPlot rows={series.map((p) => ({ day: p.day, right: p.correct, wrong: p.n - p.correct, note: p.accuracy === null ? null : `${Math.round(p.accuracy)}% accuracy, ${p.minutes} min` }))} x="day" stacked series={[{ key: 'right', name: 'Correct', color: '#818CF8' }, { key: 'wrong', name: 'Incorrect', color: '#e76624' }]} /> : <p className="text-[14px] text-ink2 py-8 text-center">Your question history will appear here after your first practice session.</p>}</Card>
+    <div className="grid lg:grid-cols-[1.45fr_1fr] gap-4 items-start"><Card className="p-5"><H2 right={<Link to="/analytics" className="text-[13px] text-ink2 hover:text-ink">Analytics</Link>}>Last 14 days</H2>{series.some((p) => p.n) ? <Suspense fallback={<div className="h-[190px]" />}><ColumnPlot rows={series.map((p) => ({ day: p.day, right: p.correct, wrong: p.n - p.correct, note: p.accuracy === null ? null : `${Math.round(p.accuracy)}% accuracy, ${p.minutes} min` }))} x="day" stacked series={[{ key: 'right', name: 'Correct', color: '#818CF8' }, { key: 'wrong', name: 'Incorrect', color: '#e76624' }]} /></Suspense> : <p className="text-[14px] text-ink2 py-8 text-center">Your question history will appear here after your first practice session.</p>}</Card>
       <Card className="p-5"><H2 right={weak.length > 0 && <button type="button" className="text-[13px] text-accent hover:underline" onClick={() => open(startWeakness())}>Practice these</button>}>Weakest concepts</H2>{weak.length ? <div className="space-y-3">{weak.map((w) => <Link key={w.id} to={`/concept/${w.id}`} className="block"><div className="flex justify-between gap-3 text-[13.5px]"><span className="truncate">{conceptById.get(w.id)!.name}</span><LevelBadge level={w.level} score={w.score} /></div><Bar className="mt-1.5" value={w.score / 100} /></Link>)}</div> : <p className="text-[14px] text-ink2">{s.attempts.length ? 'No weak concepts among those you have practised.' : `${concepts.length} concepts are tracked. The ones you struggle with will be listed here.`}</p>}</Card></div>
     {recent.length > 0 && <section><H2>Recent activity</H2><Card className="divide-y divide-line">{recent.map((r) => { const x = scoreOf(r); return <Link key={r.id} to={`/session/${r.id}/report`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-raised first:rounded-t-xl last:rounded-b-xl"><span className="min-w-0"><span className="block truncate text-[14px] font-medium">{r.title}</span><span className="block text-[12.5px] text-ink2">{fmtWhen(r.finished!)} · {fmtDuration(r.elapsed)}</span></span><span className="tnum text-[14px] shrink-0">{x.right}/{x.total}<span className="text-ink2 ml-2">{fmtPct(x.right, x.total)}</span></span></Link>; })}</Card></section>}
   </div>;

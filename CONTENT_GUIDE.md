@@ -6,7 +6,7 @@ After editing:
 
 ```bash
 npm run validate          # structure, IDs, links, tags, figures
-npm run verify:snippets   # run code and calculations; add an ID to limit it: … -- sys-2.4
+npm run verify:snippets   # run code and calculations; add ID prefixes to limit it: … -- sys-2.4 dsa-5.
 npm run coverage          # update CONTENT_COVERAGE.md
 ```
 
@@ -33,6 +33,9 @@ Text with **bold**, `code`, $inline math$, $$display math$$, tables, ## headings
 - Front :: Back
 # Questions
 (see below)
+# Tests
+Optional. One ```cpp fence with a main() that uses the code of the lesson, for example to compare
+an algorithm with a brute-force version on random input. It never appears in the app.
 ```
 
 A concept is declared exactly once, in the lesson that teaches it, and is then available as a question tag everywhere. Mastery and spaced repetition work per concept.
@@ -46,7 +49,7 @@ Callouts: start a line with `:::insight Title`, `:::mistake Title`, `:::example 
 ::fig viz-cache {}
 ```
 
-The second word is a component listed in `src/diagrams/names.ts`. The braces hold its properties as a JavaScript literal. Static figures: `flow`, `bits`, `mem`, `cells`, `graph`, `tree`, `layers`, `timeline`, `growth`, `frames`, `seq`, `list`, `hw`, `cachegeom`, `sets`. Names starting with `viz-` are interactive. The files in `src/diagrams/kit.tsx` and `src/viz/` show the available properties; the tones are `accent`, `good`, `bad`, `warn`, `dim`, `teal`, `orange` and `plain`.
+The second word is a component listed in `src/diagrams/names.ts`. The braces hold its properties as a JavaScript literal. Static figures: `flow`, `bits`, `mem`, `cells`, `graph`, `tree`, `layers`, `timeline`, `growth`, `frames`, `seq`, `list`, `hw`, `cachegeom`, `sets`. Names starting with `viz-` are interactive. The files in `src/diagrams/kit.tsx` and `src/viz/` show the available properties, and the unit tests render every figure and check that its properties exist; the tones are `accent`, `good`, `bad`, `warn`, `dim`, `teal`, `orange` and `plain`.
 
 ## Questions
 
@@ -78,11 +81,15 @@ printf("%d", *(unsigned char *)&x);
 
 ### Let the computer check the answer
 
-- `@run` compiles the first code fence, runs it and compares the output with the right choice.
-- `@run: printf("%d", f(3));` adds these statements as `main`. This also works for a `` ```asm `` fence: the code becomes the function `f`.
-- `@calc: 2**14` evaluates a JavaScript expression and compares it with the first number of the right choice. `@calc: expr => value` compares it with `value`.
+- `@run` compiles the first code fence of the question, runs it and compares the output with the right choice. A fence without `main` is placed inside one.
+- `@run: printf("%d", f(3));` adds these statements as `main`. This also works for a `` ```asm `` fence: the code becomes the function `f`, or keeps its own labels.
+- `@run: statements => value` compares the output with `value` instead of the right choice. Use it when the choice is a sentence.
+- `@run: alone statements => value` ignores the code in the question and runs only the statements.
+- `@calc: 2**14` evaluates a JavaScript expression and compares it with the first number of the right choice (tolerance 1%). `@calc: expr => value` compares it with `value`. The expression itself must not contain `=>`.
 
-In lessons, every `` ```cpp `` fence is compiled. Mark fragments as `` ```cpp frag `` and intentionally wrong code as `` ```cpp bad ``.
+The checker prints a line `check …` when the value after `=>` does not occur in the right choice. This is often intended (hexadecimal answers, sentences), but look at each new one: it is also how a wrongly marked answer shows itself.
+
+In lessons, every `` ```c `` and `` ```cpp `` fence is compiled, alone, after the earlier fences of the lesson, or inside `main`. Mark fragments as `` ```c frag `` or `` ```cpp frag ``, and intentionally wrong code as `` ```cpp bad ``. C++ is compiled as C++20, or as C++23 if it uses a library feature of that standard. The code under `# Tests` runs with AddressSanitizer and UndefinedBehaviorSanitizer.
 
 ### Changing a published question
 
@@ -95,3 +102,11 @@ A generator in `src/generators/` produces a new variation from each seed. Regist
 ## Reference sheets
 
 Each file in `content/reference/` is a sheet: `# Title` on the first line, `> summary` on the second, then Markdown.
+
+## Checking the result in a browser
+
+After `npm run build`, `node tests/e2e/lessons.mjs 390` opens every lesson, chapter, sheet and simulation at a width of 390 pixels (an iPhone) and reports errors, broken formulas and anything that sticks out sideways. Other widths work too; add `--shots <folder>` for pictures and routes to limit it, for example `#/lesson/sys-2.1a`.
+
+## Originality
+
+Write explanations, examples, numbers and questions yourself. For systems topics, compile or measure your own small program and paste the real output, rather than recalling an example from a textbook. A second question on the same idea should need a different thought, not only different numbers.

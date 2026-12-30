@@ -1,5 +1,5 @@
 /** Pure aggregation over real events. Nothing here invents data: empty input yields empty output. */
-import type { Attempt, LessonProgress, MistakeMeta, StudyLog } from '@/db/schema';
+import type { Attempt, LessonProgress, MistakeMeta, Session, StudyLog } from '@/db/schema';
 import type { BookId } from '@/content/types';
 import { addDays, dayKey, daysBetween, groupBy, sum, weekStart } from '@/lib/util';
 import { unitKey } from './mastery';
@@ -113,3 +113,6 @@ export function pace(as: Attempt[], expected: (qid: string) => number | undefine
   return e && as.length >= 10 ? Math.min(2, Math.max(0.4, a / e)) : 1;
 }
 export const byBook = (book: BookId | 'all') => (x: { book?: BookId }): boolean => book === 'all' || x.book === book;
+
+/** Right answers out of all items (exam) or out of those answered so far (practice). */
+export const scoreOf = (s: Session) => { const total = s.exam ? s.items.length : s.items.filter((i) => i.submitted).length; return { right: s.items.filter((i) => i.correct).length, total }; };

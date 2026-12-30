@@ -4,7 +4,7 @@ A personal learning platform for computer systems, data structures and algorithm
 
 It runs entirely in the browser. There is no account, no server, no tracking and no paid service, and after the first visit it works without a connection.
 
-What is finished and what is only an outline is listed in [CONTENT_COVERAGE.md](CONTENT_COVERAGE.md) and [PROGRESS.md](PROGRESS.md).
+All 243 sections of the three books are written: 257 lessons and 2,537 questions, plus 34 generators that produce endless variations. The counts per section are in [CONTENT_COVERAGE.md](CONTENT_COVERAGE.md). What has been tested, what has not, and how to continue is in [PROGRESS.md](PROGRESS.md).
 
 ## Run it on your computer
 
@@ -28,7 +28,8 @@ npm run preview    # http://localhost:4173
 | `npm run validate` | Checks all content without building |
 | `npm run verify:snippets` | Compiles and runs C, C++ and assembly from questions and compares the results with the marked answers (needs gcc and g++) |
 | `npm test` | Unit tests: engine, backups, migration, generators, content |
-| `npm run e2e` | Browser tests against `dist/`, including offline and update (needs [Playwright](https://playwright.dev): `npm i --no-save playwright && npx playwright install chromium`) |
+| `npm run e2e` | Browser tests against `dist/`, including offline, backup and update (needs [Playwright](https://playwright.dev): `npm i --no-save playwright && npx playwright install chromium`) |
+| `node tests/e2e/lessons.mjs 390` | Opens every page at this width and reports errors and overflow (same requirements) |
 | `npm run coverage` | Rewrites `CONTENT_COVERAGE.md` |
 | `npm run icons` | Regenerates the app icons |
 

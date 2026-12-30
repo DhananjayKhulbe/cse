@@ -37,7 +37,7 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
   },
-  build: { target: 'es2022', chunkSizeWarningLimit: 1200, sourcemap: false },
+  build: { target: 'es2022', chunkSizeWarningLimit: 1300, sourcemap: false },
   plugins: [
     react(),
     tailwindcss(),
