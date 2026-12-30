@@ -10,7 +10,7 @@
  *                   fragments or errors with ```cpp frag / ```cpp bad.
  *   # Tests         a ```cpp fence with a main(): compiled with every C++ fence of the lesson that stands alone,
  *                   under AddressSanitizer and UBSan; it must exit 0. Used to run lesson algorithms against brute force.
- * Usage: npm run verify:snippets [filter]
+ * Usage: npm run verify:snippets [lesson id prefixes, e.g. dsa-3. cpp-12.]
  */
 import { execFile } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import vm from 'node:vm';
 import { loadContent } from './lib/load.ts';
 
-const filter = process.argv[2] ?? ''; const c = loadContent(); const dir = join(tmpdir(), `stack-verify-${process.pid}`); mkdirSync(dir, { recursive: true });
+const filters = process.argv.slice(2); const c = loadContent(); const dir = join(tmpdir(), `stack-verify-${process.pid}`); mkdirSync(dir, { recursive: true });
 const C_HEAD = '#include <stdio.h>\n#include <stddef.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdint.h>\n#include <limits.h>\n#include <stdbool.h>\n#include <unistd.h>\n#include <math.h>\n#include <errno.h>\n#include <signal.h>\n#include <setjmp.h>\n#include <fcntl.h>\n#include <pthread.h>\n#include <semaphore.h>\n#include <sys/wait.h>\n#include <sys/stat.h>\n#include <sys/mman.h>\n';
 const CPP_HEAD = '#include "pre.h"\nusing namespace std;\n';
 writeFileSync(join(dir, 'pre.h'), '#include <bits/stdc++.h>\n#include <unistd.h>\n');
@@ -28,7 +28,7 @@ await run('g++', ['-std=c++20', '-O1', '-x', 'c++-header', 'pre.h', '-o', 'pre.h
 
 const fence = (s: string) => /```(\w+)([^\n]*)\n([\s\S]*?)\n```/.exec(s);
 const tokens = (s: string) => s.replace(/[`"'“”]/g, '').replace(/\\n/g, ' ').replace(/\band\b|\bthen\b|,/g, ' ').trim().split(/\s+/).join(' ');
-const num = (s: string): number | null => { const t = s.replace(/[$`]/g, '').replace(/(\d)[,  ](?=\d{3}\b)/g, '$1').replace(/\\times\s*10\^\{?(-?\d+)\}?/g, 'e$1').replace(/−/g, '-').replace(/\s+e/g, 'e'); const m = /-?0x[\da-f_]+|-?0b[01]+|-?\d+(\.\d+)?(e-?\d+)?/i.exec(t); return m ? (m[0].startsWith('-') ? -Number(m[0].slice(1)) : Number(m[0].replace(/_/g, ''))) : null; };
+const num = (s: string): number | null => { const t = s.replace(/[$`]/g, '').replace(/(\d)[,  ](?=\d{3}\b)/g, '$1').replace(/\\times\s*10\^\{?(-?\d+)\}?/g, 'e$1').replace(/(\d)\s*·\s*10([⁰¹²³⁴-⁹⁻]+)/g, (_, d: string, e: string) => `${d}e${[...e].map((c) => SUP[c]).join('')}`).replace(/−/g, '-').replace(/\s+e/g, 'e'); const m = /-?0x[\da-f_]+|-?0b[01]+|-?\d+(\.\d+)?(e-?\d+)?/i.exec(t); return m ? (m[0].startsWith('-') ? -Number(m[0].slice(1)) : Number(m[0].replace(/_/g, ''))) : null; };
 const SUP: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '-' };
 /** Every number in a text, with superscripts, fractions and powers of ten understood ("3.5·10⁹", "2⁻¹⁰", "1/4"). */
 const numbers = (s: string): number[] => { const t = s.replace(/[$`]/g, '').replace(/(\d)[,  ](?=\d{3}\b)/g, '$1').replace(/−/g, '-').replace(/[⁰¹²³⁴-⁹⁻]+/g, (m) => '^' + [...m].map((c) => SUP[c]).join('')); return [...t.matchAll(/(?:(\d+(?:\.\d+)?)\s*[·×*]\s*)?(\d+(?:\.\d+)?)(?:\^(-?\d+))?(?:\/(\d+))?/g)].map((m) => Number(m[1] ?? 1) * Number(m[2]) ** Number(m[3] ?? 1) / Number(m[4] ?? 1)); };
@@ -37,17 +37,19 @@ const suspicious = (q: { id: string }, right: string, want: string) => { const w
 const odd: string[] = [];
 const bad: string[] = []; const jobs: (() => Promise<void>)[] = []; const tests: (() => Promise<void>)[] = []; let n = { run: 0, calc: 0, compile: 0, tests: 0 }; let id = 0;
 const isC = (l: string) => l === 'c';
+/** Library features of C++23 that a program in the course may use. */
+const CPP23 = /\bexpected<|views::(zip|enumerate|chunk|adjacent|slide)\b|std::print|\bthis auto\b/;
 /** Assemble x86-64 AT&T code (labelled, or anonymous as `f`) and call it from C. */
 async function buildAsm(src: string, main: string) {
   const base = `t${id++}`; const labels = [...src.matchAll(/^([A-Za-z_]\w*):/gm)].map((m) => m[1]); const names = labels.length ? labels : ['f'];
   writeFileSync(join(dir, `${base}a.s`), `.text\n${names.map((n) => `.globl ${n}\n`).join('')}${labels.length ? '' : 'f:\n'}${src}\n.section .note.GNU-stack,"",@progbits\n`); writeFileSync(join(dir, `${base}m.c`), `${C_HEAD}${names.map((n) => `long ${n}();`).join('')}\nint main(){ ${main} }\n`);
   const r = await run('gcc', ['-w', '-no-pie', `${base}a.s`, `${base}m.c`, '-o', base]); return r.ok ? run(join(dir, base), [], 10_000) : r;
 }
-async function build(lang: string, src: string, runIt: boolean, flags: string[] = []) { const base = `t${id++}`; const f = `${base}.${isC(lang) ? 'c' : 'cpp'}`; writeFileSync(join(dir, f), (isC(lang) ? C_HEAD : CPP_HEAD) + src); const std = isC(lang) ? ['gcc', '-std=gnu17'] : ['g++', '-std=c++20']; const r = await run(std[0], [std[1], '-w', ...flags, ...(runIt ? ['-O1', f, '-o', base, '-lm', '-pthread'] : ['-O1', '-fsyntax-only', f])]); if (!r.ok || !runIt) return r; return run(join(dir, base), [], 10_000); }
+async function build(lang: string, src: string, runIt: boolean, flags: string[] = []) { const base = `t${id++}`; const f = `${base}.${isC(lang) ? 'c' : 'cpp'}`; writeFileSync(join(dir, f), (isC(lang) ? C_HEAD : CPP_HEAD) + src); const std = isC(lang) ? ['gcc', '-std=gnu17'] : ['g++', CPP23.test(src) ? '-std=c++23' : '-std=c++20']; const r = await run(std[0], [std[1], '-w', ...flags, ...(runIt ? ['-O1', f, '-o', base, '-lm', '-pthread'] : ['-O1', '-fsyntax-only', f])]); if (!r.ok || !runIt) return r; return run(join(dir, base), [], 10_000); }
 const firstErr = (e: string) => e.split('\n').find((l) => /error/.test(l))?.slice(0, 170) ?? e.slice(0, 170);
 
 for (const l of c.lessons) {
-  if (filter && !l.id.includes(filter)) continue;
+  if (filters.length && !filters.some((f) => l.id.startsWith(f))) continue;
   for (const v of l.verify) {
     const q = l.questions.find((x) => x.id === v.qid)!; const right = q.choices[q.answer].text;
     if (v.kind === 'calc') {
