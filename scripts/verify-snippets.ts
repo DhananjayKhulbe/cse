@@ -18,7 +18,7 @@ import vm from 'node:vm';
 import { loadContent } from './lib/load.ts';
 
 const filter = process.argv[2] ?? ''; const c = loadContent(); const dir = join(tmpdir(), `stack-verify-${process.pid}`); mkdirSync(dir, { recursive: true });
-const C_HEAD = '#include <stdio.h>\n#include <stddef.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdint.h>\n#include <limits.h>\n#include <stdbool.h>\n#include <unistd.h>\n#include <math.h>\n';
+const C_HEAD = '#include <stdio.h>\n#include <stddef.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdint.h>\n#include <limits.h>\n#include <stdbool.h>\n#include <unistd.h>\n#include <math.h>\n#include <errno.h>\n#include <signal.h>\n#include <setjmp.h>\n#include <fcntl.h>\n#include <pthread.h>\n#include <semaphore.h>\n#include <sys/wait.h>\n#include <sys/stat.h>\n#include <sys/mman.h>\n';
 const CPP_HEAD = '#include "pre.h"\nusing namespace std;\n';
 writeFileSync(join(dir, 'pre.h'), '#include <bits/stdc++.h>\n#include <unistd.h>\n');
 const run = (cmd: string, args: string[], timeout = 60_000) => new Promise<{ ok: boolean; out: string; err: string }>((res) => execFile(cmd, args, { cwd: dir, timeout, maxBuffer: 1 << 24 }, (e, out, err) => res({ ok: !e, out, err: err || String(e ?? '') })));
