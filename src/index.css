@@ -79,3 +79,6 @@ input, select, textarea { font-size: 14px; }
 
 /* syntax */
 .hljs-keyword, .hljs-literal, .hljs-selector-tag { color: #b4a7ff; } .hljs-type, .hljs-built_in, .hljs-title.class_ { color: #7cc7e8; } .hljs-string, .hljs-char { color: #a5d6a7; } .hljs-number { color: #f0b37e; } .hljs-comment { color: #7f7f89; font-style: italic; } .hljs-title, .hljs-title.function_ { color: #e8d48b; } .hljs-meta { color: #d99bc4; } .hljs-symbol { color: #f0b37e; } .hljs-params { color: inherit; } .asm-reg { color: #7cc7e8; } .asm-op { color: #b4a7ff; } .asm-imm { color: #f0b37e; } .asm-label { color: #e8d48b; }
+
+.pagepad { padding-left: max(1rem, var(--sal)); padding-right: max(1rem, var(--sar)); }
+@media (min-width: 768px) { .pagepad { padding-left: 2rem; padding-right: max(2rem, var(--sar)); } }
