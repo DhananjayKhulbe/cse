@@ -119,14 +119,18 @@ Derive the standard algorithms, prove them, implement them in modern C++, and le
 - 27.2 Primes and Sieves
 
 ## 28. Combinatorics and Probability | Counting without enumerating.
-- 28.1 Counting and Binomials
-- 28.2 Probability and Expectation
+- 28.1 Counting Principles and Binomials
+- 28.2 Expected Value and Randomised Algorithms
 
 ## 29. Network Flow and Matching | Max-flow, min-cut and bipartite matching.
 - 29.1 Maximum Flow and Minimum Cut
 - 29.2 Bipartite Matching
 
 ## 30. Advanced Competitive Programming Techniques | Tools and habits for the last hundred rating points.
-- 30.1 Sqrt Decomposition and Offline Queries
+- 30.1 Sqrt Decomposition and Mo's Algorithm
 - 30.2 Binary Lifting and LCA
-- 30.3 Contest Strategy
+- 30.3 Geometry: Orientation and Intersections
+- 30.4 Convex Hull and Sweeping
+- 30.5 A Method for Unknown Problems
+- 30.6 Choosing Techniques and Offline Queries
+- 30.7 Contest Practice and Debugging

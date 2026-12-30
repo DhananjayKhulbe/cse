@@ -29,6 +29,12 @@ await run('g++', ['-std=c++20', '-O1', '-x', 'c++-header', 'pre.h', '-o', 'pre.h
 const fence = (s: string) => /```(\w+)([^\n]*)\n([\s\S]*?)\n```/.exec(s);
 const tokens = (s: string) => s.replace(/[`"'“”]/g, '').replace(/\\n/g, ' ').replace(/\band\b|\bthen\b|,/g, ' ').trim().split(/\s+/).join(' ');
 const num = (s: string): number | null => { const t = s.replace(/[$`]/g, '').replace(/(\d)[,  ](?=\d{3}\b)/g, '$1').replace(/\\times\s*10\^\{?(-?\d+)\}?/g, 'e$1').replace(/−/g, '-').replace(/\s+e/g, 'e'); const m = /-?0x[\da-f_]+|-?0b[01]+|-?\d+(\.\d+)?(e-?\d+)?/i.exec(t); return m ? (m[0].startsWith('-') ? -Number(m[0].slice(1)) : Number(m[0].replace(/_/g, ''))) : null; };
+const SUP: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '-' };
+/** Every number in a text, with superscripts, fractions and powers of ten understood ("3.5·10⁹", "2⁻¹⁰", "1/4"). */
+const numbers = (s: string): number[] => { const t = s.replace(/[$`]/g, '').replace(/(\d)[,  ](?=\d{3}\b)/g, '$1').replace(/−/g, '-').replace(/[⁰¹²³⁴-⁹⁻]+/g, (m) => '^' + [...m].map((c) => SUP[c]).join('')); return [...t.matchAll(/(?:(\d+(?:\.\d+)?)\s*[·×*]\s*)?(\d+(?:\.\d+)?)(?:\^(-?\d+))?(?:\/(\d+))?/g)].map((m) => Number(m[1] ?? 1) * Number(m[2]) ** Number(m[3] ?? 1) / Number(m[4] ?? 1)); };
+/** With `=> value` the value is checked, not the marked choice: point out choices whose numbers do not contain it. */
+const suspicious = (q: { id: string }, right: string, want: string) => { const w = num(want), c = numbers(right); if (w !== null && /^[-−]?[\d.e+x]+$/.test(want) && c.length && ![1, 1e3, 1e6, 1e9, 1024, 100].some((u) => c.some((x) => Math.abs(x * u - Math.abs(w)) <= 0.1 * Math.abs(w) || Math.abs(x - Math.abs(w) * u) <= 0.1 * Math.abs(w) * u))) odd.push(`${q.id}: marked "${right}", computed ${want}`); };
+const odd: string[] = [];
 const bad: string[] = []; const jobs: (() => Promise<void>)[] = []; const tests: (() => Promise<void>)[] = []; let n = { run: 0, calc: 0, compile: 0, tests: 0 }; let id = 0;
 const isC = (l: string) => l === 'c';
 /** Assemble x86-64 AT&T code (labelled, or anonymous as `f`) and call it from C. */
@@ -45,10 +51,11 @@ for (const l of c.lessons) {
   for (const v of l.verify) {
     const q = l.questions.find((x) => x.id === v.qid)!; const right = q.choices[q.answer].text;
     if (v.kind === 'calc') {
-      n.calc++; const [expr, want] = v.arg.split('=>').map((s) => s.trim());
+      n.calc++; const at = v.arg.lastIndexOf(' => '); const [expr, want] = at < 0 ? [v.arg] : [v.arg.slice(0, at).trim(), v.arg.slice(at + 4).trim()];
+      if (want !== undefined) suspicious(q, right, want);
       try { const got = Number(vm.runInNewContext(expr, { Math, BigInt, log2: Math.log2, ceil: Math.ceil, floor: Math.floor, min: Math.min, max: Math.max })); const w = num(want ?? right); if (w === null || Math.abs(got - w) > Math.max(1e-9, Math.abs(w) * 0.01)) bad.push(`${q.id}: @calc ${expr} = ${got}, but the answer says "${want ?? right}"`); } catch (e) { bad.push(`${q.id}: @calc failed: ${(e as Error).message}`); }
     } else jobs.push(async () => {
-      n.run++; const cut = v.arg.lastIndexOf(' => '); const arg = cut < 0 ? v.arg : v.arg.slice(0, cut).trim(); const want = cut < 0 ? right : v.arg.slice(cut + 4).trim();
+      n.run++; const cut = v.arg.lastIndexOf(' => '); const arg = cut < 0 ? v.arg : v.arg.slice(0, cut).trim(); const want = cut < 0 ? right : v.arg.slice(cut + 4).trim(); if (cut >= 0) suspicious(q, right, want);
       const f = fence(q.stem) ?? (arg ? ['', q.book === 'sys' ? 'c' : 'cpp', '', ''] : null); if (!f) { bad.push(`${q.id}: @run without a code fence`); return; }
       const src = /\bint main\b/.test(f[3]) ? f[3] : arg ? `${f[3]}\nint main(){ ${arg} }` : `int main(){\n${f[3]}\n}`; const r = f[1] === 'asm' ? await buildAsm(f[3], arg) : await build(f[1], src, true);
       if (!r.ok) bad.push(`${q.id}: @run failed: ${firstErr(r.err)}`); else if (tokens(r.out) !== tokens(want) && !(num(r.out) !== null && num(r.out) === num(want) && f[1] === 'asm')) bad.push(`${q.id}: prints "${tokens(r.out)}", but the answer is "${tokens(want)}"`);
@@ -65,6 +72,7 @@ for (const l of c.lessons) {
 const drain = (q: (() => Promise<void>)[]) => Promise.all(Array.from({ length: availableParallelism() }, async () => { for (let j = q.pop(); j; j = q.pop()) await j(); }));
 await drain(jobs); await drain(tests);
 rmSync(dir, { recursive: true, force: true });
+for (const o of odd.sort()) console.warn(`check ${o}`);
 for (const b of bad.sort()) console.error(`FAIL  ${b}`);
 console.log(`verified: ${n.run} programs run, ${n.calc} calculations, ${n.compile} lesson snippets compiled, ${n.tests} lesson test programs; ${bad.length} failure(s)`);
 process.exit(bad.length ? 1 : 0);
