@@ -48,7 +48,7 @@ About 31% of the written questions have an answer checked by a program. The othe
 ## Not tested
 
 - **A real iPhone or iPad, and Safari in general.** The phone layouts were tested in Chromium with the size and touch settings of an iPhone 13. Adding to the Home Screen, safe areas, the share sheet for backups, and storage in the installed app follow the documentation but were never seen on a device. Do the four steps under "Install on iPhone" in the README once, and export a first backup early.
-- **Publishing.** The GitHub Pages workflow and the Cloudflare settings have not been run. The build uses relative paths and was tested at a domain root.
+- **Publishing.** The GitHub Pages workflow and the Cloudflare settings have not been run. The build itself was tested locally at a domain root and in a subfolder (`/cse/`), in both cases also with the server switched off.
 - **Long use.** Speed with years of attempts was not measured.
 - **Firefox.** Not run.
 
