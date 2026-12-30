@@ -25,10 +25,13 @@ export function review(prev: SrsCard | undefined, id: string, outcome: Outcome, 
   const { card } = scheduler(retention).next(base, new Date(now), GRADE[outcome]);
   const spaced = !!prev && outcome !== 'again' && isDue(prev, now) && !!prev.last && dayKey(prev.last) < dayKey(now);
   return {
-    id, due: +card.due, stability: card.stability, difficulty: card.difficulty, reps: card.reps, lapses: card.lapses, state: card.state,
-    scheduled: card.scheduled_days, last: now, wins: (prev?.wins ?? 0) + (spaced ? 1 : 0), updated: now,
+    id, due: outcome === 'again' ? Math.min(+card.due, now + LAPSE_MAX_DAYS * DAY) : +card.due, stability: card.stability, difficulty: card.difficulty, reps: card.reps, lapses: card.lapses, state: card.state,
+    scheduled: outcome === 'again' ? Math.min(card.scheduled_days, LAPSE_MAX_DAYS) : card.scheduled_days, last: now, wins: (prev?.wins ?? 0) + (spaced ? 1 : 0), updated: now,
   };
 }
+
+/** After a miss, look again within this many days (stated on the "How mastery works" page), however long the previous interval was. */
+export const LAPSE_MAX_DAYS = 1;
 
 /** Interval each button would give, for display. */
 export function previewDays(prev: SrsCard | undefined, now: number, retention = 0.9): Record<Outcome, number> {

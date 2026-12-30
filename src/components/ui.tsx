@@ -57,7 +57,7 @@ export const inputCls = 'h-10 rounded-lg bg-raised border border-line px-3 text-
 export function Select<T extends string>({ value, onChange, options, label, className }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string; className?: string }) { return <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)} className={cx(inputCls, 'pr-8', className)}>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>; }
 
 export function Empty({ icon: I, title, children, action }: { icon: LucideIcon; title: string; children?: ReactNode; action?: ReactNode }) { return <Card className="px-6 py-10 text-center"><I className="mx-auto text-ink3 mb-3" size={24} strokeWidth={1.6} /><div className="font-medium">{title}</div>{children && <div className="text-ink2 mt-1 max-w-md mx-auto text-[14px]">{children}</div>}{action && <div className="mt-4 flex justify-center gap-2">{action}</div>}</Card>; }
-export const Spinner = () => <div className="py-20 grid place-items-center" role="status" aria-label="Loading"><div className="w-5 h-5 border-2 border-line2 border-t-accent rounded-full animate-spin" /></div>;
+export const Spinner = () => <div className="py-20 grid place-items-center" data-spinner role="status" aria-label="Loading"><div className="w-5 h-5 border-2 border-line2 border-t-accent rounded-full animate-spin" /></div>;
 
 /** Centered dialog on desktop, bottom sheet on phones. */
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
